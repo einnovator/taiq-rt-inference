@@ -1,0 +1,16 @@
+{{- if .Values.deployment.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    taiq-endpoint-id: {{ .Values.endpointId | quote }}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/instance: {{ .Release.Name }}}
+  ports:
+    - {name: http, port: 8088, targetPort: http}
+    {{- if .Values.grpc.enabled }}
+    - {name: grpc, port: 8089, targetPort: grpc}
+    {{- end }}
+{{- end }}

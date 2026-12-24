@@ -1,0 +1,18 @@
+services:
+  inference:
+    build:
+      context: ..
+      dockerfile: fastapi-onnx/Dockerfile
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      TAIQ_MODEL_ROOT: /models
+      TAIQ_STATE_FILE: /state/endpoints.json
+      TAIQ_CONTROL_TOKEN: ${TAIQ_CONTROL_TOKEN:?Set a strong control token}
+      TAIQ_CORS_ORIGINS: ${TAIQ_CORS_ORIGINS:-}
+    volumes:
+      - ${TAIQ_MODELS_DIR:?Set the local model directory}:/models:ro
+      - ${TAIQ_STATE_DIR:?Set the local state directory}:/state
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]

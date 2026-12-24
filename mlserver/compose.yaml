@@ -1,0 +1,19 @@
+services:
+  inference:
+    build:
+      context: ..
+      dockerfile: mlserver/Dockerfile
+    image: einnovator/taiq-rt-inference:mlserver-0.1.4
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      TAIQ_MODEL_ROOT: /models
+      TAIQ_BOOTSTRAP_JSON: ${TAIQ_BOOTSTRAP_JSON:?Endpoint token hashes required}
+      TAIQ_CORS_ORIGINS: ${TAIQ_CORS_ORIGINS:-}
+    volumes:
+      - ${TAIQ_MODEL_DIR:-./models}:/models:ro
+    read_only: true
+    tmpfs:
+      - /tmp:uid=1000,gid=1000
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,22 @@
+endpointId: ""
+deployment:
+  enabled: true
+image:
+  repository: einnovator/taiq-rt-inference
+  tag: "0.1.1"
+  pullPolicy: IfNotPresent
+replicaCount: 1
+modelStorageGiB: 10
+bootstrapJson: ""
+controlSecret: ""
+corsOrigins: ""
+resources:
+  requests: {cpu: 100m, memory: 256Mi}
+  limits: {cpu: "1", memory: 2Gi}
+ingress:
+  enabled: false
+  host: ""
+  tlsSecret: ""
+grpc:
+  enabled: false
+  tlsSecret: ""
