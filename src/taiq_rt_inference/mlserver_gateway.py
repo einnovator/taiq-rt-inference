@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+from datetime import datetime, timezone
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -31,7 +32,11 @@ def _auth(endpoint_id: str, authorization: str | None) -> dict:
         raise HTTPException(404, "Endpoint not found")
     value = authorization.removeprefix("Bearer ") if authorization else ""
     digest = hashlib.sha256(value.encode()).hexdigest() if value else ""
-    if not digest or not any(hmac.compare_digest(digest, item) for item in row.get("token_hashes", [])):
+    if not digest or not any(hmac.compare_digest(digest, item) and
+                             (not row.get("token_expires", {}).get(item) or
+                              datetime.fromisoformat(row["token_expires"][item]) >
+                              datetime.now(timezone.utc))
+                             for item in row.get("token_hashes", [])):
         raise HTTPException(401, "Invalid endpoint token")
     return row
 
@@ -72,11 +77,17 @@ async def ready():
     try:
         async with httpx.AsyncClient(timeout=2) as client:
             response = await client.get("http://127.0.0.1:8080/v2/health/ready")
+            if response.status_code == 200:
+                for endpoint_id, row in _definitions().items():
+                    model = row.get("model_name", endpoint_id)
+                    response = await client.get(f"http://127.0.0.1:8080/v2/models/{model}/ready")
+                    if response.status_code != 200:
+                        break
         if response.status_code != 200:
             raise HTTPException(503, "MLServer is not ready")
     except httpx.HTTPError as exc:
         raise HTTPException(503, "MLServer is not ready") from exc
-    return {"status": "ready"}
+    return {"status": "ready", "models": len(_definitions())}
 
 
 @app.post("/endpoints/{endpoint_id}/infer")

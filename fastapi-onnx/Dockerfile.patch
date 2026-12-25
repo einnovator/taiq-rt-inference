@@ -1,0 +1,5 @@
+ARG BASE_IMAGE=einnovator/taiq-rt-inference:0.1.1
+FROM ${BASE_IMAGE}
+COPY src/taiq_rt_inference/__init__.py /app/src/taiq_rt_inference/__init__.py
+COPY src/taiq_rt_inference/app.py /app/src/taiq_rt_inference/app.py
+ENV PYTHONPATH=/app/src

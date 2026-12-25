@@ -1,0 +1,3 @@
+ARG BASE_IMAGE=einnovator/taiq-rt-inference:mlserver-0.1.4
+FROM ${BASE_IMAGE}
+COPY src/taiq_rt_inference/mlserver_gateway.py /opt/taiq/taiq_rt_inference/mlserver_gateway.py

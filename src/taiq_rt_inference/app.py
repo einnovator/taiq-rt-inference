@@ -105,13 +105,18 @@ def _model(path: str) -> Path:
 
 
 def _authorized(endpoint_id: str, authorization: str | None) -> dict:
+    from datetime import datetime, timezone
     with _lock:
         row = _definitions.get(endpoint_id)
     if row is None:
         raise HTTPException(404, "Endpoint not found")
     value = authorization.removeprefix("Bearer ") if authorization else ""
     digest = hashlib.sha256(value.encode()).hexdigest() if value else ""
-    if not digest or not any(hmac.compare_digest(digest, item) for item in row["token_hashes"]):
+    if not digest or not any(hmac.compare_digest(digest, item) and
+                             (not row.get("token_expires", {}).get(item) or
+                              datetime.fromisoformat(row["token_expires"][item]) >
+                              datetime.now(timezone.utc))
+                             for item in row["token_hashes"]):
         raise HTTPException(401, "Invalid endpoint token")
     return row
 
@@ -119,6 +124,7 @@ def _authorized(endpoint_id: str, authorization: str | None) -> dict:
 class EndpointConfig(BaseModel):
     model_path: str = Field(min_length=1)
     token_hashes: list[str] = Field(min_length=1)
+    token_expires: dict[str, str] = Field(default_factory=dict)
 
     @classmethod
     def _valid_hash(cls, value: str) -> bool:
@@ -130,6 +136,16 @@ class EndpointConfig(BaseModel):
         if not all(EndpointConfig._valid_hash(value) for value in hashes):
             raise ValueError("Token hashes must be SHA-256 hex digests")
         return hashes
+
+    @field_validator("token_expires")
+    @classmethod
+    def _check_expirations(cls, expirations: dict[str, str]) -> dict[str, str]:
+        from datetime import datetime
+
+        for digest, expiry in expirations.items():
+            if not cls._valid_hash(digest) or datetime.fromisoformat(expiry).tzinfo is None:
+                raise ValueError("Token expirations need a hash and timezone-aware timestamp")
+        return expirations
 
 
 class InferenceRequest(BaseModel):
@@ -163,7 +179,8 @@ def configure_endpoint(endpoint_id: str, value: EndpointConfig,
     with _lock:
         _sessions[endpoint_id] = session
         _definitions[endpoint_id] = {"model_path": value.model_path,
-                                      "token_hashes": value.token_hashes}
+                                      "token_hashes": value.token_hashes,
+                                      "token_expires": value.token_expires}
         _persist()
     return {"id": endpoint_id, "inputs": [item.name for item in session.get_inputs()],
             "outputs": [item.name for item in session.get_outputs()]}

@@ -33,5 +33,10 @@ def test_isolated_tokens_batch_inference_and_model_root(tmp_path, monkeypatch):
         response = client.post("/endpoints/a/infer", json=data, headers={"Authorization": "Bearer " + "a" * 32})
         assert response.status_code == 200
         assert response.json()["outputs"]["y"] == [[2, 4], [6, 8]]
+        assert client.put("/control/endpoints/a", json={"model_path": "double.onnx",
+            "token_hashes": [a_hash], "token_expires": {a_hash: "2000-01-01T00:00:00+00:00"}},
+            headers=admin).status_code == 200
+        assert client.post("/endpoints/a/infer", json=data,
+            headers={"Authorization": "Bearer " + "a" * 32}).status_code == 401
         assert client.delete("/control/endpoints/a", headers=admin).status_code == 204
         assert client.post("/endpoints/a/infer", json=data, headers={"Authorization": "Bearer " + "a" * 32}).status_code == 404
